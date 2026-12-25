@@ -1,0 +1,46 @@
+/* Custom styles for DRB Finance */
+.presentation-mode header nav,
+.presentation-mode .editor-only {
+  display: none !important;
+}
+
+.presentation-mode main {
+  max-width: 1400px;
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.65rem;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.status-aman {
+  background-color: #dcfce7;
+  color: #166534;
+}
+
+.status-pending {
+  background-color: #fef3c7;
+  color: #92400e;
+}
+
+.status-kritis {
+  background-color: #ffedd5;
+  color: #9a3412;
+}
+
+.status-over {
+  background-color: #fee2e2;
+  color: #991b1b;
+}
+
+#report h2,#report h3{font-weight:700;margin:1rem 0 .5rem;text-align:center}
+#report{overflow-x:auto;font-size:.8rem}#report table{width:100%;border-collapse:collapse}
+#report th,#report td{border:1px solid #94a3b8;padding:3px 6px;text-align:left}
+.sign{display:flex;justify-content:space-between;text-align:center;margin-top:2rem;break-inside:avoid}
+@media print{body{background:#fff!important}main>*,#tab-lpj>*{display:none!important}
+main>#tab-lpj,#tab-lpj>#report{display:block!important}}

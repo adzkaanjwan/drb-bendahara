@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DRB Finance — RAB & Laporan Kas (SU & Sertijab)</title>
+  <link rel="stylesheet" href="tailwind.css" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4"></script>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen antialiased">
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 bg-slate-900 text-white border-b border-slate-800 print:hidden">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-teal-500/20 border border-teal-400/40 flex items-center justify-center font-bold text-teal-300">
+          DRB
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight leading-tight">
+            DRB Finance — RAB & Laporan Kas
+          </h1>
+          <p class="text-xs text-slate-300">
+            Sidang Umum & Serah Terima Jabatan • Satuan dalam ribuan rupiah (rb)
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <span id="roleBadge" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-800 text-slate-200 border border-slate-700">
+          Mode: Lokal (Editor)
+        </span>
+        <button id="btnAuthModal" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 border border-slate-700 transition">
+          Supabase / Login
+        </button>
+        <button id="btnPresentation" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-teal-600 hover:bg-teal-500 text-white transition">
+          Mode Paparan
+        </button>
+        <button id="btnPrint" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-white text-slate-900 hover:bg-slate-100 transition">
+          Cetak / PDF
+        </button>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <nav id="mainNav" class="max-w-7xl mx-auto px-4 sm:px-6 flex gap-1 overflow-x-auto border-t border-slate-800/80">
+      <button data-tab="dashboard" class="tab-btn active px-4 py-2.5 text-sm font-medium border-b-2 border-teal-400 text-white whitespace-nowrap">
+        Dashboard & Paparan
+      </button>
+      <button data-tab="rab" class="tab-btn editor-only px-4 py-2.5 text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-white whitespace-nowrap">
+        Input RAB (Pos)
+      </button>
+      <button data-tab="jurnal" class="tab-btn px-4 py-2.5 text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-white whitespace-nowrap">
+        Jurnal Kas & Talangan
+      </button>
+      <button data-tab="lpj" class="tab-btn px-4 py-2.5 text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-white whitespace-nowrap">
+        Laporan Kas & LPJ
+      </button>
+    </nav>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <!-- KPI Strip -->
+    <section class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+        <p class="text-xs font-medium text-slate-500">Total Estimasi RAB</p>
+        <p id="kpiRab" class="text-xl sm:text-2xl font-bold text-slate-900 mt-1">0rb</p>
+      </div>
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+        <p class="text-xs font-medium text-slate-500">Dana Cair / Masuk</p>
+        <p id="kpiMasuk" class="text-xl sm:text-2xl font-bold text-emerald-700 mt-1">0rb</p>
+      </div>
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+        <p class="text-xs font-medium text-slate-500">Realisasi Total</p>
+        <p id="kpiRealisasi" class="text-xl sm:text-2xl font-bold text-slate-900 mt-1">0rb</p>
+      </div>
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm">
+        <p class="text-xs font-medium text-slate-500">Utang Talangan</p>
+        <p id="kpiPending" class="text-xl sm:text-2xl font-bold text-amber-700 mt-1">0rb</p>
+      </div>
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm col-span-2 sm:col-span-1">
+        <p class="text-xs font-medium text-slate-500">Serapan Keseluruhan</p>
+        <p id="kpiSerapan" class="text-xl sm:text-2xl font-bold text-teal-700 mt-1">0.0%</p>
+      </div>
+    </section>
+
+    <!-- Alerts -->
+    <section id="alertBanner" class="hidden rounded-2xl border p-4 text-sm"></section>
+
+    <!-- TAB 1: DASHBOARD -->
+    <section id="tab-dashboard" class="tab-panel space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="lg:col-span-2 bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h2 class="text-base font-bold text-slate-900">Estimasi vs Realisasi per Pos</h2>
+              <p class="text-xs text-slate-500">Perbandingan pagu RAB dengan realisasi sah & pending/talangan</p>
+            </div>
+          </div>
+          <div class="h-72">
+            <canvas id="barChart"></canvas>
+          </div>
+        </div>
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+          <h2 class="text-base font-bold text-slate-900 mb-1">Pengeluaran per Sumber</h2>
+          <p class="text-xs text-slate-500 mb-4">Porsi realisasi berdasarkan sumber utama</p>
+          <div class="h-72">
+            <canvas id="doughnutChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Filter & RAB Table -->
+      <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Rekapitulasi Anggaran (RAB)</h2>
+            <p class="text-xs text-slate-500">Klik baris untuk melihat rincian transaksi pos</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 print:hidden">
+            <input id="rabSearch" type="text" placeholder="Cari pos anggaran..." class="px-3 py-1.5 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500" />
+            <select id="rabStatusFilter" class="px-3 py-1.5 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-teal-500">
+              <option value="ALL">Semua Status</option>
+              <option value="Aman">Aman</option>
+              <option value="Ada Pending/Talangan">Ada Pending/Talangan</option>
+              <option value="Kritis (>=85%)">Kritis (>=85%)</option>
+              <option value="Over Budget">Over Budget</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-200 text-xs uppercase text-slate-500 bg-slate-50">
+                <th class="py-3 px-3">Pos Anggaran</th>
+                <th class="py-3 px-3">Sumber</th>
+                <th class="py-3 px-3 text-right">Estimasi</th>
+                <th class="py-3 px-3 text-right">Nota Valid</th>
+                <th class="py-3 px-3 text-right">Talangan/Pending</th>
+                <th class="py-3 px-3 text-right">Realisasi</th>
+                <th class="py-3 px-3 text-right">Selisih</th>
+                <th class="py-3 px-3">Serapan</th>
+                <th class="py-3 px-3 text-center">Status</th>
+              </tr>
+            </thead>
+            <tbody id="rabTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: INPUT RAB -->
+    <section id="tab-rab" class="tab-panel hidden space-y-6">
+      <div class="editor-only bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+        <h2 class="text-base font-bold text-slate-900 mb-4">Tambah / Edit Pos Anggaran</h2>
+        <form id="rabForm" class="grid grid-cols-1 sm:grid-cols-4 gap-4">
+          <input type="hidden" id="rabEditId" />
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Nama Pos</label>
+            <input id="rabName" type="text" required placeholder="Contoh: Konsumsi" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Sumber Dana Utama</label>
+            <select id="rabSource" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300">
+              <option value="Kas Organisasi">Kas Organisasi</option>
+              <option value="Sponsor/Donasi">Sponsor/Donasi</option>
+              <option value="Dana Talangan">Dana Talangan</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Estimasi (rb)</label>
+            <input id="rabEstimate" type="number" min="0" step="1" required placeholder="200" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300" />
+          </div>
+          <div class="flex items-end gap-2">
+            <button type="submit" class="flex-1 px-4 py-2 rounded-lg text-sm font-semibold bg-slate-900 text-white hover:bg-slate-800 transition">
+              Simpan Pos
+            </button>
+            <button type="button" id="rabCancelEdit" class="hidden px-3 py-2 rounded-lg text-sm border border-slate-300 hover:bg-slate-50">
+              Batal
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm overflow-x-auto">
+        <table class="w-full text-sm text-left">
+          <thead>
+            <tr class="border-b border-slate-200 text-xs uppercase text-slate-500 bg-slate-50">
+              <th class="py-3 px-3">Pos Anggaran</th>
+              <th class="py-3 px-3">Sumber Utama</th>
+              <th class="py-3 px-3 text-right">Estimasi (rb)</th>
+              <th class="py-3 px-3 text-right">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="rabManageBody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 3: JURNAL KAS -->
+    <section id="tab-jurnal" class="tab-panel hidden space-y-6">
+      <div class="editor-only bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+        <h2 class="text-base font-bold text-slate-900 mb-1">Catat Transaksi Kas / Talangan</h2>
+        <p class="text-xs text-slate-500 mb-4">Jika uang pribadi dipakai dulu, isi nama penalang. Kas baru berkurang setelah diganti.</p>
+        <form id="txForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <input type="hidden" id="txEditId" />
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Tanggal</label>
+            <input id="txDate" type="date" required class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Pos Anggaran</label>
+            <select id="txPos" required class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Dana Masuk / Cair (rb)</label>
+            <input id="txIn" type="number" min="0" step="1" value="0" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Pengeluaran (rb)</label>
+            <input id="txOut" type="number" min="0" step="1" value="0" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-medium text-slate-600 mb-1">Uraian Transaksi</label>
+            <input id="txDesc" type="text" required placeholder="Contoh: Snack pleno & air mineral" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">Status Bukti / LPJ</label>
+            <select id="txStatus" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300">
+              <option value="Nota Valid">Nota Valid</option>
+              <option value="Menunggu Nota">Menunggu Nota</option>
+              
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">No. Nota / Ref Drive</label>
+            <input id="txRef" type="text" placeholder="NOTA-01 / link" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300" />
+          </div>
+          <div><label class="block text-xs font-medium text-slate-600 mb-1">Penalang (jika talangan)</label><input id="txPayer" type="text"  class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300" /></div>
+<div><label class="block text-xs font-medium text-slate-600 mb-1">Tanggal diganti</label><input id="txRepaid" type="date"  class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300" /></div>
+<div><label class="block text-xs font-medium text-slate-600 mb-1">Foto nota (mode online)</label><input id="txFile" type="file" accept="image/*,application/pdf" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300" /></div>
+<div class="sm:col-span-2 lg:col-span-4 flex gap-2">
+            <button type="submit" class="px-5 py-2 rounded-lg text-sm font-semibold bg-teal-600 text-white hover:bg-teal-500 transition">
+              Simpan Transaksi
+            </button>
+            <button type="button" id="txCancelEdit" class="hidden px-4 py-2 rounded-lg text-sm border border-slate-300 hover:bg-slate-50">
+              Batal Edit
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h2 class="text-base font-bold text-slate-900">Buku Jurnal Kas</h2>
+          <div class="flex flex-wrap gap-2">
+            <select id="txFilterPos" class="px-3 py-1.5 text-sm rounded-lg border border-slate-300">
+              <option value="ALL">Semua Pos</option>
+            </select>
+            <select id="txFilterStatus" class="px-3 py-1.5 text-sm rounded-lg border border-slate-300">
+              <option value="ALL">Semua Status Bukti</option>
+              <option value="Nota Valid">Nota Valid</option>
+              <option value="Menunggu Nota">Menunggu Nota</option>
+              <option value="TALANGAN">Talangan belum diganti</option>
+            </select>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead>
+              <tr class="border-b border-slate-200 text-xs uppercase text-slate-500 bg-slate-50">
+                <th class="py-3 px-3">Tanggal</th>
+                <th class="py-3 px-3">Pos</th>
+                <th class="py-3 px-3">Uraian</th>
+                <th class="py-3 px-3 text-right">Masuk</th>
+                <th class="py-3 px-3 text-right">Keluar</th>
+                <th class="py-3 px-3 text-right">Saldo Kas</th>
+                <th class="py-3 px-3 text-center">Bukti</th>
+                <th class="py-3 px-3 text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="txTableBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: LAPORAN & LPJ -->
+    <section id="tab-lpj" class="tab-panel hidden space-y-6">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+          <p class="text-xs text-slate-500">Saldo Kas Akhir (Masuk - Keluar)</p>
+          <p id="lpjSaldo" class="text-2xl font-bold text-slate-900 mt-1">0rb</p>
+        </div>
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+          <p class="text-xs text-slate-500">Kelengkapan Nota Valid</p>
+          <p id="lpjValidPct" class="text-2xl font-bold text-emerald-700 mt-1">0%</p>
+        </div>
+        <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+          <p class="text-xs text-slate-500">Kesiapan Tutup Buku LPJ</p>
+          <p id="lpjReady" class="text-lg font-bold text-amber-700 mt-1">Perlu Tindak Lanjut</p>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 print:hidden">
+          <h2 class="text-base font-bold text-slate-900">Cadangan, Pemulihan & Ekspor Arsip</h2>
+          <div class="flex flex-wrap gap-2">
+            <button id="btnExportJson" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800">
+              Ekspor JSON
+            </button>
+            <button id="btnExportCsv" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-teal-600 text-white hover:bg-teal-500">
+              Ekspor CSV Jurnal
+            </button>
+            <label class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-300 hover:bg-slate-50 cursor-pointer">
+              Impor JSON
+              <input id="importJsonInput" type="file" accept="application/json" class="hidden" />
+            </label>
+            <button id="btnLock" class="px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-300"></button>
+          </div>
+        </div>
+        
+      </div>
+    <div id="report"></div>
+    </section>
+  </main>
+
+  <!-- Supabase Auth Modal -->
+  <div id="authModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">Koneksi Supabase & Hak Akses</h3>
+        <button id="closeAuthModal" class="text-slate-400 hover:text-slate-700 text-lg font-bold">&times;</button>
+      </div>
+      <p class="text-xs text-slate-500">Masuk dengan akun yang dibuat admin.</p>
+      <div class="space-y-3">
+        <input id="sbEmail" type="email" placeholder="email@drb.org" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300" />
+        <input id="sbPassword" type="password" placeholder="Password" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300" />
+      </div>
+      <div class="flex items-center justify-between gap-2 pt-2">
+        <button id="btnSbLogout" class="px-3 py-2 rounded-lg text-xs font-semibold border border-slate-300 hover:bg-slate-50">
+          Keluar
+        </button>
+        <button id="btnSbLogin" class="px-4 py-2 rounded-lg text-xs font-semibold bg-slate-900 text-white hover:bg-slate-800">
+          Login
+        </button>
+      </div>
+      <p id="sbStatus" class="text-xs text-slate-600"></p>
+    </div>
+  </div>
+
+  
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
